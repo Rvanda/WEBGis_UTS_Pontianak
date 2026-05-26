@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <meta name="description" content="Pontianak Tourist Health & Emergency Guide WebGIS">
+    <title>Pontianak Tourist Health Guide | WebGIS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-minimap@3.6.1/dist/Control.MiniMap.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+    
+    <!-- Link External Redesigned Stylesheet -->
+    <link rel="stylesheet" href="index.css">
+</head>
+
+<body data-theme="dark"> <!-- Start in Premium Dark Mode by default -->
+
+    <!-- Dynamic Loading Screen -->
+    <div id="loading">
+        <div class="ld-ring"></div>
+        <div class="ld-text">Pontianak Health WebGIS</div>
+        <div class="ld-sub">Preparing premium map interfaces...</div>
+        <div class="ld-progress">
+            <div class="ld-bar" id="ld-bar"></div>
+        </div>
+        <div class="ld-pct" id="ld-pct">0%</div>
+    </div>
+
+    <!-- Error/Notification Toast -->
+    <div id="toast">
+        <i class="fas fa-triangle-exclamation"></i>
+        <span id="toast-msg"></span>
+    </div>
+
+    <!-- Floating Glass Search Engine -->
+    <div id="search-wrap">
+        <i class="fas fa-search search-icon"></i>
+        <input type="text" id="search-box" placeholder="Search facilities..." autocomplete="off" aria-label="Search health facilities">
+        <div id="search-results"></div>
+    </div>
+
+    <!-- Main Fullscreen Map Container -->
+    <div id="map"></div>
+
+    <!-- Floating Top Bar Header -->
+    <div id="top-bar" class="glass" role="banner">
+        <div class="tb-l">
+            <div class="tb-icon" aria-hidden="true"><i class="fas fa-heart-pulse"></i></div>
+            <div class="tb-t">
+                <h1>Pontianak Tourist Health Guide</h1>
+                <p>West Kalimantan, Indonesia</p>
+            </div>
+        </div>
+        <div class="tb-r">
+            <!-- Weather Dashboard -->
+            <div id="weather-widget">
+                <i id="weather-icon" class="fas fa-spinner fa-spin" style="color:var(--accent);"></i>
+                <div class="weather-info">
+                    <span id="weather-temp">--°C</span>
+                    <span id="weather-desc">Loading...</span>
+                </div>
+            </div>
+
+            <!-- Light/Dark Mode Switcher -->
+            <button id="theme-toggle" class="theme-toggle-btn" title="Toggle Dark/Light Mode" aria-label="Toggle dark and light modes">
+                <i class="fas fa-sun"></i>
+            </button>
+
+            <!-- Vector Decorative Logos -->
+            <svg class="logo-svg" viewBox="0 0 80 80" aria-label="Institution Logo">
+                <rect width="80" height="80" rx="12" fill="#f1f5f9" />
+                <circle cx="40" cy="30" r="14" fill="#6366f1" />
+                <path d="M40 20v20M30 30h20" stroke="#fff" stroke-width="3" stroke-linecap="round" />
+                <rect x="20" y="52" width="40" height="6" rx="3" fill="#6366f1" opacity=".6" />
+                <rect x="26" y="62" width="28" height="4" rx="2" fill="#6366f1" opacity=".3" />
+            </svg>
+            <svg class="logo-svg" viewBox="0 0 80 80" aria-label="Pontianak City Logo">
+                <rect width="80" height="80" rx="12" fill="#f1f5f9" />
+                <path d="M40 12L20 50h40L40 12z" fill="#10b981" opacity=".7" />
+                <path d="M32 50c0-8 16-8 16 0" fill="#6366f1" opacity=".5" />
+                <circle cx="40" cy="38" r="6" fill="#fff" />
+                <rect x="15" y="56" width="50" height="5" rx="2.5" fill="#6366f1" opacity=".5" />
+                <rect x="22" y="64" width="36" height="3.5" rx="1.75" fill="#6366f1" opacity=".25" />
+            </svg>
+        </div>
+    </div>
+
+    <!-- Rotating North compass arrow -->
+    <div id="north" class="glass" title="North Arrow" aria-label="North Arrow">
+        <svg viewBox="0 0 24 28" fill="none">
+            <polygon points="12,1 5,16 12,12 19,16" fill="#6366f1" />
+            <polygon points="12,12 5,16 12,27 19,16" fill="#c7d2fe" />
+        </svg>
+        <span class="nl">N</span>
+    </div>
+
+    <!-- Floating Glass Sidebar Controls Panel -->
+    <div id="side" class="glass" role="complementary" aria-label="Map Controls Panel">
+        <!-- Touch dragging sheet handle (Mobile view) -->
+        <div id="sheet-h" onclick="toggleSheet()" aria-label="Expand panel"><span></span></div>
+        
+        <!-- Tabbed Navigation Header -->
+        <div class="sidebar-tabs">
+            <button class="tab-btn active" id="tab-dir-btn" onclick="switchTab('directory')">
+                <i class="fas fa-layer-group"></i> Legend
+            </button>
+            <button class="tab-btn" id="tab-anal-btn" onclick="switchTab('analytics')">
+                <i class="fas fa-chart-pie"></i> Analytics
+            </button>
+            <button class="tab-btn" id="tab-meta-btn" onclick="switchTab('metadata')">
+                <i class="fas fa-circle-info"></i> Metadata
+            </button>
+        </div>
+        
+        <!-- Tab Content 1: Directory & Layer Legend -->
+        <div id="tab-directory" class="tab-content active">
+            <div class="st"><i class="fas fa-filter"></i> Facility Layers</div>
+            <div id="lgnd" role="list" aria-label="Map legend"></div>
+            
+            <div class="st" style="margin-top:20px"><i class="fas fa-map-location-dot"></i> Overlays</div>
+            <div class="li" id="btn-boundary" role="button" aria-pressed="true" aria-label="Toggle City Boundary">
+                <div class="ld" style="background:var(--accent)"><i class="fas fa-draw-polygon"></i></div>
+                <span class="ll">City Boundary</span>
+                <div class="lt"></div>
+            </div>
+            <div class="li" id="btn-graticule" role="button" aria-pressed="true" aria-label="Toggle Graticule Grid">
+                <div class="ld" style="background:#64748b"><i class="fas fa-border-all"></i></div>
+                <span class="ll">Graticule Grid</span>
+                <div class="lt"></div>
+            </div>
+        </div>
+
+        <!-- Tab Content 2: Real-time Bounding Box Spatial Analytics (Improvisation) -->
+        <div id="tab-analytics" class="tab-content">
+            <div class="st"><i class="fas fa-compass-drafting"></i> Viewport Analytics</div>
+            <div class="analytics-card">
+                <span class="analytics-total-label">Facilities in View</span>
+                <span class="analytics-total-val" id="stats-total">0</span>
+            </div>
+            
+            <div class="analytics-grid" id="stats-breakdown">
+                <!-- Programmatically populated with animated progress bars -->
+            </div>
+        </div>
+
+        <!-- Tab Content 3: Metadata & Creation Details -->
+        <div id="tab-metadata" class="tab-content">
+            <div class="st"><i class="fas fa-clipboard-list"></i> Map Details</div>
+            
+            <div class="ah open" onclick="toggleAcc(this)" role="button" aria-expanded="true" aria-label="Toggle map details">
+                <i class="fas fa-info-circle" style="color:var(--accent)"></i> WebGIS Information <i class="fas fa-chevron-down"></i>
+            </div>
+            <div class="ab open" role="region" aria-label="Map metadata">
+                <div><i class="fas fa-database" style="color:var(--accent);margin-right:8px;width:12px;text-align:center;"></i>Source: <span>OpenStreetMap</span></div>
+                <div><i class="fas fa-calendar-days" style="color:var(--accent);margin-right:8px;width:12px;text-align:center;"></i>Date: <span>May 2026</span></div>
+                <div><i class="fas fa-user-pen" style="color:var(--accent);margin-right:8px;width:12px;text-align:center;"></i>Author: <span>Hafidz Erfanda</span></div>
+                <div><i class="fas fa-school" style="color:var(--accent);margin-right:8px;width:12px;text-align:center;"></i>Affiliation: <span>Kapita Selekta UTS</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Visual Basemap Switcher Widget -->
+    <div class="custom-basemap-switcher" id="basemap-switcher">
+        <button class="basemap-trigger" id="basemap-trigger" title="Change Basemap Style" aria-label="Change basemap">
+            <i class="fas fa-images"></i>
+        </button>
+        <div class="basemap-options">
+            <div class="basemap-opt active" data-map="light" title="Minimal Light Grid">
+                <div style="width:100%;height:100%;background:linear-gradient(135deg,#e2e8f0,#cbd5e1);display:flex;align-items:center;justify-content:center;">
+                    <i class="fas fa-sun" style="color:#475569;font-size:16px;"></i>
+                </div>
+                <div class="basemap-label">Light</div>
+            </div>
+            <div class="basemap-opt" data-map="osm" title="Street Map (OSM)">
+                <div style="width:100%;height:100%;background:linear-gradient(135deg,#a3e635,#3b82f6);display:flex;align-items:center;justify-content:center;">
+                    <i class="fas fa-road" style="color:#fff;font-size:16px;"></i>
+                </div>
+                <div class="basemap-label">OSM</div>
+            </div>
+            <div class="basemap-opt" data-map="satellite" title="Satellite View (Esri)">
+                <div style="width:100%;height:100%;background:linear-gradient(135deg,#0f172a,#065f46);display:flex;align-items:center;justify-content:center;">
+                    <i class="fas fa-globe" style="color:#fff;font-size:16px;"></i>
+                </div>
+                <div class="basemap-label">Satellite</div>
+            </div>
+            <div class="basemap-opt" data-map="dark" title="Minimal Dark Grid">
+                <div style="width:100%;height:100%;background:linear-gradient(135deg,#1e293b,#0f172a);display:flex;align-items:center;justify-content:center;">
+                    <i class="fas fa-moon" style="color:#818cf8;font-size:16px;"></i>
+                </div>
+                <div class="basemap-label">Dark</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Footer Student Info Overlay -->
+    <div id="footer" aria-label="Author information">
+        <i class="fas fa-graduation-cap"></i>Created by Hafidz Erfanda | Student ID: 1232002083
+    </div>
+
+    <!-- Floating Top-Center Coordinates Pill -->
+    <div id="coords-widget">
+        <i class="fas fa-crosshairs" style="color:var(--accent)"></i> 
+        <span id="coords-text">Lat: 0.00000, Lng: 0.00000</span>
+    </div>
+
+    <!-- Scripts Loading Logic -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-minimap@3.6.1/dist/Control.MiniMap.min.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    <script>
+        // Force browser cache-busting by loading app.js with a timestamp
+        document.write('<script src="app.js?v=' + new Date().getTime() + '"><\/script>');
+    </script>
+</body>
+
+</html>
